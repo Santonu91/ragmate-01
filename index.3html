@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAGmate | Local AI</title>
+    <style>
+        :root { 
+            --primary: #3b82f6; 
+            --bg-main: #f1f5f9; /* Soft slate gray */
+            --bg-chat: #e2e8f0; /* Slightly darker slate */
+            --sidebar: #0f172a; /* Deep navy */
+            --text-dark: #1e293b;
+            --ai-bubble: #ffffff;
+            --user-bubble: #2563eb;
+        }
+
+        body { 
+            font-family: 'Inter', 'Segoe UI', sans-serif; 
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            background: var(--bg-main); 
+            color: var(--text-dark);
+        }
+        
+        /* Sidebar */
+        .sidebar { 
+            width: 260px; 
+            background: var(--sidebar); 
+            color: #f8fafc; 
+            padding: 25px; 
+            display: flex; 
+            flex-direction: column;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar h2 { margin-top: 0; color: white; letter-spacing: -1px; }
+
+        .upload-btn { 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            padding: 12px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        .upload-btn:hover { opacity: 0.9; }
+        
+        /* Main Area */
+        .main { flex: 1; display: flex; flex-direction: column; }
+        
+        header { 
+            padding: 15px 30px; 
+            background: rgba(255, 255, 255, 0.5); 
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #cbd5e1; 
+            font-weight: bold; 
+            color: var(--sidebar);
+        }
+
+        #chat-box { 
+            flex: 1; 
+            padding: 30px; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 18px;
+            background: var(--bg-chat); /* Smooth gray background */
+        }
+        
+        /* Message Bubbles */
+        .msg { 
+            max-width: 75%; 
+            padding: 14px 18px; 
+            border-radius: 15px; 
+            line-height: 1.5; 
+            font-size: 14.5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .user { 
+            align-self: flex-end; 
+            background: var(--user-bubble); 
+            color: white; 
+            border-bottom-right-radius: 2px;
+        }
+
+        .ai { 
+            align-self: flex-start; 
+            background: var(--ai-bubble); 
+            color: var(--text-dark); 
+            border: 1px solid #cbd5e1;
+            border-bottom-left-radius: 2px;
+        }
+
+        /* Input Area */
+        .input-area { 
+            padding: 20px 30px; 
+            background: #f8fafc; 
+            border-top: 1px solid #cbd5e1; 
+            display: flex; 
+            gap: 12px; 
+        }
+
+        input[type="text"] { 
+            flex: 1; 
+            padding: 14px; 
+            border: 1px solid #cbd5e1; 
+            border-radius: 10px; 
+            outline: none;
+            background: white;
+            font-size: 15px;
+        }
+
+        input[type="text"]:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>RAGmate</h2>
+        <p style="font-size: 12px; opacity: 0.6; margin-bottom: 20px;">Private Local RAG</p>
+        <input type="file" id="fileInput" style="display:none">
+        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">+ New Document</button>
+        <div id="status" style="margin-top:20px; font-size: 12px; color: #94a3b8;"></div>
+    </div>
+
+    <div class="main">
+        <header>Local Intelligence Session</header>
+        <div id="chat-box">
+            <div class="msg ai">Welcome to RAGmate. Upload a file to start chatting locally.</div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Ask your data anything..." autocomplete="off">
+            <button class="upload-btn" style="width: 80px;" onclick="askAI()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const userInput = document.getElementById('userInput');
+        const chatBox = document.getElementById('chat-box');
+
+        fileInput.onchange = async () => {
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            document.getElementById('status').innerText = "Indexing document...";
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                document.getElementById('status').innerText = "Active: " + fileInput.files[0].name;
+            } catch (e) {
+                document.getElementById('status').innerText = "Error uploading file.";
+            }
+        };
+
+        async function askAI() {
+            const prompt = userInput.value.trim();
+            if(!prompt) return;
+
+            chatBox.innerHTML += `<div class="msg user">${prompt}</div>`;
+            userInput.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt: prompt })
+                });
+                const data = await res.json();
+                chatBox.innerHTML += `<div class="msg ai">${data.response}</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            } catch (error) {
+                chatBox.innerHTML += `<div class="msg ai" style="color: #ef4444;">Error: Could not reach backend.</div>`;
+            }
+        }
+
+        // Listen for Enter Key
+        userInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                askAI();
+            }
+        });
+    </script>
+</body>
+</html>

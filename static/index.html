@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAGmate | Local AI</title>
+    <style>
+        :root { 
+            --primary: #0ea5e9; 
+            --bg-mesh: radial-gradient(at 0% 0%, #0f172a 0, transparent 50%), 
+                       radial-gradient(at 100% 100%, #1e1b4b 0, transparent 50%);
+            --glass: rgba(15, 23, 42, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --ai-bubble: rgba(30, 41, 59, 0.8);
+            --user-bubble: linear-gradient(135deg, #2563eb, #0891b2);
+        }
+
+        body { 
+            font-family: 'Inter', system-ui, sans-serif; 
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            background: #020617; 
+            background-image: var(--bg-mesh);
+            color: var(--text-main);
+            overflow: hidden;
+        }
+
+        /* Sidebar & Pulsing Title */
+        .sidebar { 
+            width: 280px; 
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 30px; 
+            display: flex; 
+            flex-direction: column;
+            border-right: 1px solid var(--glass-border);
+        }
+
+        .sidebar h2 { 
+            font-size: 1.8rem; 
+            margin: 0; 
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            /* Standard and Compatibility properties */
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+            filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.3));
+            animation: pulse-glow 4s infinite ease-in-out;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.2)); }
+            50% { filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.6)); }
+        }
+
+        .upload-btn { 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            padding: 14px; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            font-weight: 600;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3); }
+        
+        /* Chat Area */
+        .main { flex: 1; display: flex; flex-direction: column; }
+        
+        #chat-box { 
+            flex: 1; 
+            padding: 40px; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 25px;
+        }
+        
+        .msg { 
+            max-width: 75%; 
+            padding: 16px 20px; 
+            border-radius: 20px; 
+            font-size: 15px; 
+            line-height: 1.6;
+            border: 1px solid transparent;
+        }
+
+        .user { 
+            align-self: flex-end; 
+            background: var(--user-bubble); 
+            color: white; 
+            border-bottom-right-radius: 4px;
+        }
+
+        .ai { 
+            align-self: flex-start; 
+            background: var(--ai-bubble); 
+            border: 1px solid var(--glass-border);
+            color: var(--text-main); 
+            border-bottom-left-radius: 4px;
+        }
+
+        /* Input Wrapper */
+        .input-area { padding: 30px 40px; display: flex; gap: 15px; }
+        .input-wrapper {
+            flex: 1;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 4px;
+        }
+
+        input[type="text"] { 
+            width: 90%;
+            padding: 12px 18px; 
+            border: none; 
+            background: transparent;
+            color: white;
+            outline: none;
+            font-size: 16px;
+        }
+
+        #status { font-size: 12px; color: var(--text-muted); margin-top: auto; padding: 15px; border-top: 1px solid var(--glass-border); }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>RAGmate</h2>
+        <p style="font-size: 13px; color: var(--text-muted);">Secure Local Knowledge</p>
+        <input type="file" id="fileInput" style="display:none">
+        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">+ Drop a File</button>
+        <div id="status">● Local Mode Active</div>
+    </div>
+
+    <div class="main">
+        <div id="chat-box">
+            <div class="msg ai">Systems online. How can I assist with your documents today?</div>
+        </div>
+        <div class="input-area">
+            <div class="input-wrapper">
+                <input type="text" id="userInput" placeholder="Ask a question..." autocomplete="off">
+            </div>
+            <button class="upload-btn" style="margin-top:0; width: 100px;" onclick="askAI()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const userInput = document.getElementById('userInput');
+        const chatBox = document.getElementById('chat-box');
+
+        // Typewriter Function
+        function typeWriter(text, element) {
+            let i = 0;
+            element.innerHTML = "";
+            function type() {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i);
+                    i++;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                    setTimeout(type, 15); // Adjust speed here
+                }
+            }
+            type();
+        }
+
+        fileInput.onchange = async () => {
+            if (!fileInput.files[0]) return;
+            document.getElementById('status').innerText = "Indexing " + fileInput.files[0].name + "...";
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            await fetch('/upload', { method: 'POST', body: formData });
+            document.getElementById('status').innerText = "Active: " + fileInput.files[0].name;
+        };
+
+        async function askAI() {
+            const prompt = userInput.value.trim();
+            if(!prompt) return;
+
+            chatBox.innerHTML += `<div class="msg user">${prompt}</div>`;
+            userInput.value = '';
+            
+            // Placeholder for AI response
+            const aiMsgDiv = document.createElement('div');
+            aiMsgDiv.className = 'msg ai';
+            aiMsgDiv.innerText = "...";
+            chatBox.appendChild(aiMsgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt: prompt })
+                });
+                const data = await res.json();
+                typeWriter(data.response, aiMsgDiv);
+            } catch (error) {
+                aiMsgDiv.innerText = "Connection lost.";
+            }
+        }
+
+        userInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                askAI();
+            }
+        });
+    </script>
+</body>
+</html>

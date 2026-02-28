@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAGmate | Local AI</title>
+    <style>
+        :root { 
+            --primary: #2563eb; 
+            --primary-hover: #1d4ed8;
+            --bg: #f1f5f9; 
+            --sidebar: #0f172a; 
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        body { 
+            font-family: 'Inter', -apple-system, sans-serif; 
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            background: var(--bg); 
+            color: var(--text-main);
+        }
+        
+        /* Sidebar Upgrade */
+        .sidebar { 
+            width: 280px; 
+            background: var(--sidebar); 
+            color: white; 
+            padding: 24px; 
+            display: flex; 
+            flex-direction: column;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar h2 { margin: 0 0 10px 0; font-size: 1.5rem; letter-spacing: -0.5px; }
+        .sidebar-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 25px; line-height: 1.4; }
+
+        .upload-btn { 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            padding: 12px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .upload-btn:hover { background: var(--primary-hover); transform: translateY(-1px); }
+
+        /* Main Chat Area */
+        .main { flex: 1; display: flex; flex-direction: column; background: white; margin: 15px; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        
+        header { 
+            padding: 18px 30px; 
+            background: white; 
+            border-bottom: 1px solid #f1f5f9; 
+            font-weight: 700; 
+            font-size: 1.1rem;
+            color: var(--sidebar);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        header::before { content: ''; width: 10px; height: 10px; background: #22c55e; border-radius: 50%; }
+
+        #chat-box { 
+            flex: 1; 
+            padding: 25px; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 20px;
+            scroll-behavior: smooth;
+        }
+        
+        /* Modern Bubbles */
+        .msg { 
+            max-width: 80%; 
+            padding: 14px 18px; 
+            border-radius: 16px; 
+            font-size: 15px; 
+            line-height: 1.6;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .user { align-self: flex-end; background: var(--primary); color: white; border-bottom-right-radius: 4px; }
+        .ai { align-self: flex-start; background: #f8fafc; color: var(--text-main); border: 1px solid #e2e8f0; border-bottom-left-radius: 4px; }
+
+        /* Input Area Upgrade */
+        .input-area { padding: 20px 30px; background: white; border-top: 1px solid #f1f5f9; display: flex; gap: 12px; }
+        
+        input[type="text"] { 
+            flex: 1; 
+            padding: 14px 18px; 
+            border: 2px solid #f1f5f9; 
+            border-radius: 10px; 
+            outline: none; 
+            font-size: 15px;
+            transition: border-color 0.2s ease;
+        }
+
+        input[type="text"]:focus { border-color: var(--primary); }
+
+        .status-badge {
+            margin-top: auto;
+            padding: 10px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .typing { font-style: italic; color: var(--text-muted); font-size: 13px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>RAGmate</h2>
+        <p class="sidebar-desc">Your private, local intelligence assistant. Powered by Llama 3.2.</p>
+        
+        <input type="file" id="fileInput" style="display:none">
+        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+            <span>+</span> Upload Document
+        </button>
+
+        <div class="status-badge" id="statusBadge">
+            System: <strong>Ready</strong><br>
+            <span id="statusText" style="font-size: 11px;">Waiting for documents...</span>
+        </div>
+    </div>
+
+    <div class="main">
+        <header>Local Intelligence Session</header>
+        <div id="chat-box">
+            <div class="msg ai">Hello! Upload a document to the sidebar, and I'll help you analyze it. Everything stays on your machine.</div>
+        </div>
+        <div id="typing-indicator" style="display:none; padding: 0 30px;">
+            <p class="typing">AI is thinking...</p>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Ask your data anything..." autocomplete="off">
+            <button class="upload-btn" style="width: 100px;" onclick="askAI()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const userInput = document.getElementById('userInput');
+        const chatBox = document.getElementById('chat-box');
+        const statusText = document.getElementById('statusText');
+        const typingIndicator = document.getElementById('typing-indicator');
+
+        // Handle ENTER key to send
+        userInput.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                askAI();
+            }
+        });
+
+        fileInput.onchange = async () => {
+            if (!fileInput.files[0]) return;
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            
+            statusText.innerText = "Indexing: " + fileInput.files[0].name + "...";
+            
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                statusText.innerText = "Ready: " + fileInput.files[0].name;
+                alert("File indexed successfully!");
+            } catch (e) {
+                statusText.innerText = "Error indexing file.";
+            }
+        };
+
+        async function askAI() {
+            const prompt = userInput.value.trim();
+            if(!prompt) return;
+
+            // Add user message
+            chatBox.innerHTML += `<div class="msg user">${prompt}</div>`;
+            userInput.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // Show thinking indicator
+            typingIndicator.style.display = 'block';
+
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt: prompt })
+                });
+                const data = await res.json();
+                
+                // Hide thinking and add AI message
+                typingIndicator.style.display = 'none';
+                chatBox.innerHTML += `<div class="msg ai">${data.response}</div>`;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            } catch (error) {
+                typingIndicator.style.display = 'none';
+                chatBox.innerHTML += `<div class="msg ai" style="color:red">Error: Could not reach the backend. Make sure the server is running.</div>`;
+            }
+        }
+    </script>
+</body>
+</html>
